@@ -11,6 +11,7 @@ use tracing::{info, warn};
 pub enum NetworkParams {
     Mainnet { default_port: u16 },
     Testnet { suffix: u16, default_port: u16 },
+    Testnet2 { default_port: u16 },
 }
 
 impl NetworkParams {
@@ -18,6 +19,7 @@ impl NetworkParams {
         match self {
             NetworkParams::Mainnet { default_port } => *default_port,
             NetworkParams::Testnet { default_port, .. } => *default_port,
+            NetworkParams::Testnet2 { default_port } => *default_port,
         }
     }
 }
@@ -36,6 +38,7 @@ pub struct ConfigFile {
     pub min_proto_ver: Option<u16>,
     pub min_ua_ver: Option<String>,
     pub testnet: Option<bool>,
+    pub testnet2: Option<bool>,
     pub net_suffix: Option<u16>,
     pub log_level: Option<String>,
     pub nologfiles: Option<bool>,
@@ -71,6 +74,8 @@ pub struct Config {
     pub min_ua_ver: Option<String>,
     /// Whether it is a testnet
     pub testnet: bool,
+    /// Whether it is testnet2 (standalone network type, no suffix needed)
+    pub testnet2: bool,
     /// Testnet suffix
     pub net_suffix: u16,
     /// Log level
@@ -106,6 +111,7 @@ impl Config {
             min_proto_ver: 0,
             min_ua_ver: None,
             testnet: false,
+            testnet2: false,
             net_suffix: 0,
             log_level: "info".to_string(),
             nologfiles: false,
@@ -153,6 +159,15 @@ impl Config {
         }
 
         // Protocol version validation is implicit for u16 (0-65535)
+
+        // Validate testnet and testnet2 are mutually exclusive
+        if self.testnet && self.testnet2 {
+            return Err(TondiSeederError::InvalidConfigValue {
+                field: "testnet/testnet2".to_string(),
+                value: "both enabled".to_string(),
+                expected: "only one of testnet or testnet2 can be enabled".to_string(),
+            });
+        }
 
         // Validate testnet suffix (aligned with Go version: only support testnet-11)
         if self.testnet && self.net_suffix != 0 {
@@ -501,6 +516,9 @@ impl Config {
         if let Some(testnet) = config_file.testnet {
             config.testnet = testnet;
         }
+        if let Some(testnet2) = config_file.testnet2 {
+            config.testnet2 = testnet2;
+        }
         if let Some(net_suffix) = config_file.net_suffix {
             config.net_suffix = net_suffix;
         }
@@ -572,6 +590,9 @@ impl Config {
         if let Some(testnet) = overrides.testnet {
             self.testnet = testnet;
         }
+        if let Some(testnet2) = overrides.testnet2 {
+            self.testnet2 = testnet2;
+        }
         if let Some(net_suffix) = overrides.net_suffix {
             self.net_suffix = net_suffix;
         }
@@ -593,7 +614,11 @@ impl Config {
 
     /// Get network parameters - aligned with Go version
     pub fn network_params(&self) -> NetworkParams {
-        if self.testnet {
+        if self.testnet2 {
+            NetworkParams::Testnet2 {
+                default_port: 16711, // Testnet2 P2P port
+            }
+        } else if self.testnet {
             NetworkParams::Testnet {
                 suffix: self.net_suffix,
                 default_port: if self.net_suffix == 11 { 16311 } else { 16211 }, // Aligned with Go version
@@ -612,7 +637,9 @@ impl Config {
 
     /// Get network name - aligned with Go version
     pub fn network_name(&self) -> String {
-        if self.testnet {
+        if self.testnet2 {
+            "tondi-testnet2".to_string()
+        } else if self.testnet {
             if self.net_suffix == 11 {
                 "tondi-testnet-11".to_string() // Aligned with Go version
             } else {
@@ -646,6 +673,7 @@ impl Config {
             min_proto_ver: Some(self.min_proto_ver),
             min_ua_ver: self.min_ua_ver.clone(),
             testnet: Some(self.testnet),
+            testnet2: Some(self.testnet2),
             net_suffix: Some(self.net_suffix),
             log_level: Some(self.log_level.clone()),
             nologfiles: Some(self.nologfiles),
@@ -717,6 +745,7 @@ impl Config {
             info!("  Known Peers: {}", peers);
         }
         info!("  Testnet: {}", self.testnet);
+        info!("  Testnet2: {}", self.testnet2);
         if self.testnet {
             info!("  Network Suffix: {}", self.net_suffix);
         }
@@ -745,6 +774,7 @@ pub struct CliOverrides {
     pub min_proto_ver: Option<u16>,
     pub min_ua_ver: Option<String>,
     pub testnet: Option<bool>,
+    pub testnet2: Option<bool>,
     pub net_suffix: Option<u16>,
     pub log_level: Option<String>,
     pub nologfiles: Option<bool>,
@@ -885,6 +915,27 @@ mod tests {
         testnet_config.testnet = true;
         testnet_config.net_suffix = 11;
         assert_eq!(testnet_config.network_name(), "tondi-testnet-11");
+
+        let mut testnet2_config = Config::new();
+        testnet2_config.testnet2 = true;
+        assert_eq!(testnet2_config.network_name(), "tondi-testnet2");
+    }
+
+    #[test]
+    fn test_testnet2_network_params() {
+        let mut config = Config::new();
+        config.testnet2 = true;
+        let params = config.network_params();
+        assert_eq!(params.default_port(), 16711);
+        assert_eq!(config.network_name(), "tondi-testnet2");
+    }
+
+    #[test]
+    fn test_testnet_testnet2_mutually_exclusive() {
+        let mut config = Config::new();
+        config.testnet = true;
+        config.testnet2 = true;
+        assert!(config.validate().is_err());
     }
 
     #[test]

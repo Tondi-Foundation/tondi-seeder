@@ -32,6 +32,11 @@ impl DnsSeedDiscovery {
                 "seeder1.tondi.org".to_string(),
                 "seeder2.tondi.org".to_string(),
             ],
+            crate::config::NetworkParams::Testnet2 { .. } => vec![
+                // Testnet2 DNS seeders (from tondi consensus core)
+                "testnet2.discover.tondi.org".to_string(),
+                "testnet2.nodes.discover.tondi.org".to_string(),
+            ],
         }
     }
 
@@ -417,6 +422,15 @@ mod tests {
         println!("Testnet servers: {:?}", testnet_servers);
         assert!(!testnet_servers.is_empty());
         assert!(testnet_servers.contains(&"seed10.testnet.tondi.org".to_string()));
+
+        let testnet2_params = NetworkParams::Testnet2 {
+            default_port: 16711,
+        };
+        let testnet2_servers =
+            DnsSeedDiscovery::get_dns_seeders_from_network_params(&testnet2_params);
+        println!("Testnet2 servers: {:?}", testnet2_servers);
+        assert!(!testnet2_servers.is_empty());
+        assert!(testnet2_servers.contains(&"testnet2.discover.tondi.org".to_string()));
     }
 
     #[tokio::test]

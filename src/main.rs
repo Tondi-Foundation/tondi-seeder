@@ -69,6 +69,10 @@ struct Cli {
     #[arg(long)]
     testnet: Option<bool>,
 
+    /// Testnet2 mode (standalone network, no suffix needed)
+    #[arg(long)]
+    testnet2: Option<bool>,
+
     /// Network suffix for testnet
     #[arg(long)]
     net_suffix: Option<u16>,
@@ -100,6 +104,7 @@ impl From<Cli> for CliOverrides {
             min_proto_ver: cli.min_proto_ver,
             min_ua_ver: cli.min_ua_ver,
             testnet: cli.testnet,
+            testnet2: cli.testnet2,
             net_suffix: cli.net_suffix,
             log_level: cli.log_level,
             nologfiles: cli.nologfiles,
@@ -161,7 +166,7 @@ async fn main() -> Result<()> {
         info!("Running network diagnosis for address: {}", address);
 
         // For diagnosis, use minimal configuration
-        let consensus_config = create_consensus_config(false, 0); // Use mainnet defaults
+        let consensus_config = create_consensus_config(false, false, 0); // Use mainnet defaults
 
         // Create network adapter for diagnosis
         let net_adapter = tondi_seeder::netadapter::DnsseedNetAdapter::new(consensus_config)?;
@@ -180,7 +185,7 @@ async fn main() -> Result<()> {
     config.validate()?;
 
     // Create consensus configuration
-    let consensus_config = create_consensus_config(config.testnet, config.net_suffix);
+    let consensus_config = create_consensus_config(config.testnet, config.testnet2, config.net_suffix);
 
     // Create address manager
     let address_manager = Arc::new(AddressManager::new(&config.app_dir, config.default_port())?);
