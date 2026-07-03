@@ -76,6 +76,10 @@ threads = 8
 # For testnet: set testnet = true and specify suffix
 testnet = false
 
+# Testnet2 mode (standalone network type, no suffix needed)
+# Cannot be used together with testnet
+# testnet2 = false
+
 # Testnet network suffix (only used when testnet = true)
 # Currently only testnet-11 (suffix = 11) is supported
 # Valid values: 0 (for mainnet), 11 (for testnet-11)
@@ -286,6 +290,19 @@ profile = "0"
 # host = "testnet-seed.example.com"
 # nameserver = "ns1.example.com"
 # app_dir = "./data/testnet"
+
+# Example 5: Testnet2 Configuration
+# Testnet2 is a standalone network type (no suffix needed)
+# P2P port: 16711, gRPC port: 16310
+# Testnet2 currently has no deployed external DNS seeders.
+# For local testing, point the seeder at the local tondid P2P port.
+# Uncomment and modify these settings for testnet2:
+#
+# testnet2 = true
+# host = "testnet2-seed.example.com"
+# nameserver = "ns1.example.com"
+# app_dir = "./data/testnet2"
+# seeder = "127.0.0.1:16711"
 
 # ============================================================================
 # CONFIGURATION TIPS AND BEST PRACTICES

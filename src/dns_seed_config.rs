@@ -8,6 +8,8 @@ pub struct DnsSeedConfig {
     pub mainnet_servers: Vec<String>,
     /// Testnet DNS seed servers
     pub testnet_servers: HashMap<u16, Vec<String>>,
+    /// Testnet2 DNS seed servers (standalone network, no suffix)
+    pub testnet2_servers: Vec<String>,
 }
 
 impl DnsSeedConfig {
@@ -44,6 +46,8 @@ impl DnsSeedConfig {
                 );
                 map
             },
+            // Testnet2 is local-only for now; do not query undeployed external DNS seeders.
+            testnet2_servers: vec![],
         }
     }
 
@@ -55,6 +59,11 @@ impl DnsSeedConfig {
     /// Get testnet DNS seed servers
     pub fn get_testnet_servers(&self, suffix: u16) -> Option<&[String]> {
         self.testnet_servers.get(&suffix).map(|v| &**v)
+    }
+
+    /// Get testnet2 DNS seed servers
+    pub fn get_testnet2_servers(&self) -> &[String] {
+        &self.testnet2_servers
     }
 
     /// Add mainnet DNS seed server
@@ -72,6 +81,13 @@ impl DnsSeedConfig {
         }
     }
 
+    /// Add testnet2 DNS seed server
+    pub fn add_testnet2_server(&mut self, server: String) {
+        if !self.testnet2_servers.contains(&server) {
+            self.testnet2_servers.push(server);
+        }
+    }
+
     /// Remove mainnet DNS seed server
     pub fn remove_mainnet_server(&mut self, server: &str) {
         self.mainnet_servers.retain(|s| s != server);
@@ -82,6 +98,11 @@ impl DnsSeedConfig {
         if let Some(servers) = self.testnet_servers.get_mut(&suffix) {
             servers.retain(|s| s != server);
         }
+    }
+
+    /// Remove testnet2 DNS seed server
+    pub fn remove_testnet2_server(&mut self, server: &str) {
+        self.testnet2_servers.retain(|s| s != server);
     }
 }
 
@@ -112,6 +133,10 @@ mod tests {
         let testnet_11 = config.get_testnet_servers(11);
         assert!(testnet_11.is_some());
         assert!(!testnet_11.unwrap().is_empty());
+
+        // Testnet2 is local-only for now.
+        let testnet2 = config.get_testnet2_servers();
+        assert!(testnet2.is_empty());
     }
 
     #[test]

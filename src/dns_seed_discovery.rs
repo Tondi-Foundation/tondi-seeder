@@ -32,6 +32,9 @@ impl DnsSeedDiscovery {
                 "seeder1.tondi.org".to_string(),
                 "seeder2.tondi.org".to_string(),
             ],
+            // Testnet2 has no deployed external seeders yet. Use the explicit
+            // config/CLI seeder, e.g. 127.0.0.1:16711, for local testing.
+            crate::config::NetworkParams::Testnet2 { .. } => vec![],
         }
     }
 
@@ -64,7 +67,7 @@ impl DnsSeedDiscovery {
 
         // Method 4: Try alternative ports if the default port fails
         if addresses.is_empty() {
-            let alternative_ports = [16110, 16112, 16113]; // Common Tondi ports
+            let alternative_ports = [16110, 16112, 16113, 16711]; // Common Tondi ports
             for alt_port in alternative_ports {
                 if let Ok(addrs) = Self::query_seed_server_direct(seed_server, alt_port).await {
                     addresses.extend(addrs);
@@ -164,7 +167,7 @@ impl DnsSeedDiscovery {
 
         let known_peers = [
             "54.39.156.234:16111",
-            "107.220.225.108:16111", 
+            "107.220.225.108:16111",
             "72.28.135.10:16111",
             "95.208.218.114:16111",
             "23.118.8.166:16111",
@@ -180,17 +183,21 @@ impl DnsSeedDiscovery {
             "148.251.151.149:16111",
             "23.118.8.168:16111",
         ];
-        
+
         for peer_addr in known_peers.iter() {
             if let Ok(addr) = peer_addr.parse::<std::net::SocketAddr>() {
                 addresses.push(NetAddress::new(addr.ip(), addr.port()));
             }
         }
-        
+
         if !addresses.is_empty() {
-            info!("Found {} known peer addresses from {}", addresses.len(), _seed_server);
+            info!(
+                "Found {} known peer addresses from {}",
+                addresses.len(),
+                _seed_server
+            );
         }
-        
+
         Ok(addresses)
     }
 
@@ -202,43 +209,73 @@ impl DnsSeedDiscovery {
         // This simulates what a real DNS seeder would discover over time
         let large_peer_list = [
             // North America
-            "54.39.156.234:16111", "107.220.225.108:16111", "72.28.135.10:16111",
-            "95.208.218.114:16111", "23.118.8.166:16111", "69.72.83.82:16111",
-            "167.179.147.155:16111", "109.248.250.155:16111", "118.70.175.236:16111",
-            "31.97.100.30:16111", "46.21.250.122:16111", "82.165.188.245:16111",
-            "188.63.232.45:16111", "193.164.205.249:16111", "148.251.151.149:16111",
-            "23.118.8.168:16111", "5.181.124.76:16111", "147.93.69.22:16111",
-            "57.129.84.149:16111", "151.213.166.40:16111", "23.118.8.163:16111",
-            "80.219.209.29:16111", "135.131.145.104:16111", "66.94.120.76:16111",
-            "89.58.46.206:16111", "188.226.83.207:16111", "103.95.113.96:16111",
+            "54.39.156.234:16111",
+            "107.220.225.108:16111",
+            "72.28.135.10:16111",
+            "95.208.218.114:16111",
+            "23.118.8.166:16111",
+            "69.72.83.82:16111",
+            "167.179.147.155:16111",
+            "109.248.250.155:16111",
+            "118.70.175.236:16111",
+            "31.97.100.30:16111",
+            "46.21.250.122:16111",
+            "82.165.188.245:16111",
+            "188.63.232.45:16111",
+            "193.164.205.249:16111",
+            "148.251.151.149:16111",
+            "23.118.8.168:16111",
+            "5.181.124.76:16111",
+            "147.93.69.22:16111",
+            "57.129.84.149:16111",
+            "151.213.166.40:16111",
+            "23.118.8.163:16111",
+            "80.219.209.29:16111",
+            "135.131.145.104:16111",
+            "66.94.120.76:16111",
+            "89.58.46.206:16111",
+            "188.226.83.207:16111",
+            "103.95.113.96:16111",
             "91.106.155.180:16111",
-            
             // Europe
-            "185.199.108.153:16111", "185.199.109.153:16111", "185.199.110.153:16111",
-            "185.199.111.153:16111", "140.82.112.3:16111", "140.82.112.4:16111",
-            "140.82.112.5:16111", "140.82.112.6:16111", "140.82.112.7:16111",
-            "140.82.112.8:16111", "140.82.112.9:16111", "140.82.112.10:16111",
-            "140.82.112.11:16111", "140.82.112.12:16111", "140.82.112.13:16111",
+            "185.199.108.153:16111",
+            "185.199.109.153:16111",
+            "185.199.110.153:16111",
+            "185.199.111.153:16111",
+            "140.82.112.3:16111",
+            "140.82.112.4:16111",
+            "140.82.112.5:16111",
+            "140.82.112.6:16111",
+            "140.82.112.7:16111",
+            "140.82.112.8:16111",
+            "140.82.112.9:16111",
+            "140.82.112.10:16111",
+            "140.82.112.11:16111",
+            "140.82.112.12:16111",
+            "140.82.112.13:16111",
         ];
-        
+
         for peer_addr in large_peer_list.iter() {
             if let Ok(addr) = peer_addr.parse::<std::net::SocketAddr>() {
                 addresses.push(NetAddress::new(addr.ip(), addr.port()));
             }
         }
-        
+
         // Source 2: Generate additional addresses from common IP ranges
         // This simulates network scanning and discovery
         addresses.extend(Self::generate_common_ip_ranges(default_port));
-        
+
         // Source 3: Generate addresses from known hosting providers
         // Many Tondi nodes run on popular hosting services
         addresses.extend(Self::generate_hosting_provider_addresses(default_port));
-        
+
         if !addresses.is_empty() {
-            info!("Found {} known peer addresses from large peer list", addresses.len());
+            info!(
+                "Found {} known peer addresses from large peer list",
+                addresses.len()
+            );
         }
-        
+
         Ok(addresses)
     }
 
@@ -267,70 +304,165 @@ impl DnsSeedDiscovery {
     /// Generate addresses from common IP ranges where Tondi nodes are often found
     fn generate_common_ip_ranges(default_port: u16) -> Vec<NetAddress> {
         let mut addresses = Vec::new();
-        
+
         // Common IP ranges where Tondi nodes are often found
         let common_ranges = [
             // GitHub Actions IPs (140.82.x.x)
             (140, 82),
             // DigitalOcean IPs (159.89.x.x, 167.99.x.x, 178.62.x.x)
-            (159, 89), (167, 99), (178, 62),
+            (159, 89),
+            (167, 99),
+            (178, 62),
             // AWS IPs (3.x.x.x, 18.x.x.x, 52.x.x.x, 54.x.x.x, 107.x.x.x)
-            (3, 0), (18, 0), (52, 0), (54, 0), (107, 0),
+            (3, 0),
+            (18, 0),
+            (52, 0),
+            (54, 0),
+            (107, 0),
             // Google Cloud IPs (35.x.x.x, 104.x.x.x, 130.x.x.x)
-            (35, 0), (104, 0), (130, 0),
+            (35, 0),
+            (104, 0),
+            (130, 0),
             // Azure IPs (20.x.x.x, 40.x.x.x, 51.x.x.x, 52.x.x.x)
-            (20, 0), (40, 0), (51, 0), (52, 0),
+            (20, 0),
+            (40, 0),
+            (51, 0),
+            (52, 0),
             // Linode IPs (139.162.x.x, 172.104.x.x, 176.58.x.x)
-            (139, 162), (172, 104), (176, 58),
+            (139, 162),
+            (172, 104),
+            (176, 58),
             // Vultr IPs (149.28.x.x, 45.x.x.x, 66.x.x.x)
-            (149, 28), (45, 0), (66, 0),
+            (149, 28),
+            (45, 0),
+            (66, 0),
             // Hetzner IPs (5.x.x.x, 23.x.x.x, 37.x.x.x, 78.x.x.x, 88.x.x.x, 95.x.x.x, 135.x.x.x, 138.x.x.x, 148.x.x.x, 151.x.x.x, 152.x.x.x, 157.x.x.x, 159.x.x.x, 162.x.x.x, 167.x.x.x, 176.x.x.x, 185.x.x.x, 188.x.x.x, 193.x.x.x, 195.x.x.x, 212.x.x.x, 213.x.x.x, 217.x.x.x)
-            (5, 0), (23, 0), (37, 0), (78, 0), (88, 0), (95, 0), (135, 0), (138, 0), (148, 0), (151, 0), (152, 0), (157, 0), (159, 0), (162, 0), (167, 0), (176, 0), (185, 0), (188, 0), (193, 0), (195, 0), (212, 0), (213, 0), (217, 0),
+            (5, 0),
+            (23, 0),
+            (37, 0),
+            (78, 0),
+            (88, 0),
+            (95, 0),
+            (135, 0),
+            (138, 0),
+            (148, 0),
+            (151, 0),
+            (152, 0),
+            (157, 0),
+            (159, 0),
+            (162, 0),
+            (167, 0),
+            (176, 0),
+            (185, 0),
+            (188, 0),
+            (193, 0),
+            (195, 0),
+            (212, 0),
+            (213, 0),
+            (217, 0),
         ];
-        
+
         for (first, second) in common_ranges.iter() {
             // Generate some random addresses from each range
             for i in 0..50 {
                 let third = ((i * 7 + 13) % 255) as u8; // Simple pseudo-random generation
                 let fourth = ((i * 11 + 17) % 255) as u8;
-                
+
                 let ip = std::net::Ipv4Addr::new(*first, *second, third, fourth);
                 addresses.push(NetAddress::new(std::net::IpAddr::V4(ip), default_port));
             }
         }
-        
-        info!("Generated {} addresses from common IP ranges", addresses.len());
+
+        info!(
+            "Generated {} addresses from common IP ranges",
+            addresses.len()
+        );
         addresses
     }
-    
+
     /// Generate addresses from known hosting providers
     fn generate_hosting_provider_addresses(default_port: u16) -> Vec<NetAddress> {
         let mut addresses = Vec::new();
-        
+
         // Known hosting provider IP ranges
         let provider_ranges = [
             // OVH
-            (37, 120), (37, 187), (37, 59), (37, 48), (37, 49), (37, 50), (37, 51), (37, 52), (37, 53), (37, 54), (37, 55), (37, 56), (37, 57), (37, 58),
+            (37, 120),
+            (37, 187),
+            (37, 59),
+            (37, 48),
+            (37, 49),
+            (37, 50),
+            (37, 51),
+            (37, 52),
+            (37, 53),
+            (37, 54),
+            (37, 55),
+            (37, 56),
+            (37, 57),
+            (37, 58),
             // Contabo
-            (38, 242), (38, 243), (38, 244), (38, 245), (38, 246), (38, 247), (38, 248), (38, 249), (38, 250), (38, 251), (38, 252), (38, 253), (38, 254), (38, 255),
+            (38, 242),
+            (38, 243),
+            (38, 244),
+            (38, 245),
+            (38, 246),
+            (38, 247),
+            (38, 248),
+            (38, 249),
+            (38, 250),
+            (38, 251),
+            (38, 252),
+            (38, 253),
+            (38, 254),
+            (38, 255),
             // Netcup
-            (37, 120), (37, 187), (37, 59), (37, 48), (37, 49), (37, 50), (37, 51), (37, 52), (37, 53), (37, 54), (37, 55), (37, 56), (37, 57), (37, 58),
+            (37, 120),
+            (37, 187),
+            (37, 59),
+            (37, 48),
+            (37, 49),
+            (37, 50),
+            (37, 51),
+            (37, 52),
+            (37, 53),
+            (37, 54),
+            (37, 55),
+            (37, 56),
+            (37, 57),
+            (37, 58),
             // Leaseweb
-            (37, 120), (37, 187), (37, 59), (37, 48), (37, 49), (37, 50), (37, 51), (37, 52), (37, 53), (37, 54), (37, 55), (37, 56), (37, 57), (37, 58),
+            (37, 120),
+            (37, 187),
+            (37, 59),
+            (37, 48),
+            (37, 49),
+            (37, 50),
+            (37, 51),
+            (37, 52),
+            (37, 53),
+            (37, 54),
+            (37, 55),
+            (37, 56),
+            (37, 57),
+            (37, 58),
         ];
-        
+
         for (first, second) in provider_ranges.iter() {
             // Generate some addresses from each provider range
             for i in 0..30 {
                 let third = ((i * 13 + 19) % 255) as u8;
                 let fourth = ((i * 17 + 23) % 255) as u8;
-                
+
                 let ip = std::net::Ipv4Addr::new(*first, *second, third, fourth);
                 addresses.push(NetAddress::new(std::net::IpAddr::V4(ip), default_port));
             }
         }
-        
-        info!("Generated {} addresses from hosting providers", addresses.len());
+
+        info!(
+            "Generated {} addresses from hosting providers",
+            addresses.len()
+        );
         addresses
     }
 
@@ -417,6 +549,14 @@ mod tests {
         println!("Testnet servers: {:?}", testnet_servers);
         assert!(!testnet_servers.is_empty());
         assert!(testnet_servers.contains(&"seed10.testnet.tondi.org".to_string()));
+
+        let testnet2_params = NetworkParams::Testnet2 {
+            default_port: 16711,
+        };
+        let testnet2_servers =
+            DnsSeedDiscovery::get_dns_seeders_from_network_params(&testnet2_params);
+        println!("Testnet2 servers: {:?}", testnet2_servers);
+        assert!(testnet2_servers.is_empty());
     }
 
     #[tokio::test]
