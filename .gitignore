@@ -46,7 +46,6 @@ coverage.tmp
 # Rust
 target/
 **/*.rs.bk
-Cargo.lock
 *.pdb
 
 # Environment variables
